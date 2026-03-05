@@ -54,14 +54,14 @@ jobs:
       - name: Build x86_64 musl
         run: |
           cargo build --release --manifest-path cli/Cargo.toml --target x86_64-unknown-linux-musl
-          cp target/x86_64-unknown-linux-musl/release/agent-browser agent-browser-linux-x64-musl
+          cp cli/target/x86_64-unknown-linux-musl/release/agent-browser agent-browser-linux-x64-musl
 
       - name: Build aarch64 musl
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: aarch64-linux-gnu-gcc
         run: |
           cargo build --release --manifest-path cli/Cargo.toml --target aarch64-unknown-linux-musl
-          cp target/aarch64-unknown-linux-musl/release/agent-browser agent-browser-linux-arm64-musl
+          cp cli/target/aarch64-unknown-linux-musl/release/agent-browser agent-browser-linux-arm64-musl
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
