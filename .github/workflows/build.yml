@@ -1,0 +1,74 @@
+name: Build musl binaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        type: choice
+        options:
+          - stable
+          - edge
+        default: stable
+      version:
+        description: "Version tag for stable (e.g. v0.15.1) — ignored for edge"
+        required: false
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Set release metadata
+        id: meta
+        run: |
+          if [ "${{ inputs.channel }}" = "edge" ]; then
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+            echo "tag=edge" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+            echo "name=edge ($SHORT_SHA)" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "tag=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "name=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout agent-browser
+        uses: actions/checkout@v4
+        with:
+          repository: theuselessai/agent-browser
+          ref: ${{ steps.meta.outputs.ref }}
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl
+
+      - name: Install musl toolchains
+        run: sudo apt-get update && sudo apt-get install -y musl-tools gcc-aarch64-linux-gnu
+
+      - name: Build x86_64 musl
+        run: |
+          cargo build --release --manifest-path cli/Cargo.toml --target x86_64-unknown-linux-musl
+          cp target/x86_64-unknown-linux-musl/release/agent-browser agent-browser-linux-x64-musl
+
+      - name: Build aarch64 musl
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          cargo build --release --manifest-path cli/Cargo.toml --target aarch64-unknown-linux-musl
+          cp target/aarch64-unknown-linux-musl/release/agent-browser agent-browser-linux-arm64-musl
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.name }}
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          files: |
+            agent-browser-linux-x64-musl
+            agent-browser-linux-arm64-musl
